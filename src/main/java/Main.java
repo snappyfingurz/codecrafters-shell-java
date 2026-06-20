@@ -7,6 +7,7 @@ import java.util.Scanner;
 public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
+        Path currentDirectory = Paths.get("").toAbsolutePath().normalize();
         
         while (true) {
             System.out.print("$ ");
@@ -19,12 +20,21 @@ public class Main {
             if (input.equals("exit")) {
                 break;
             } else if (input.equals("pwd")) {
-                System.out.println(Paths.get("").toAbsolutePath().normalize());
+                System.out.println(currentDirectory);
+            } else if (input.startsWith("cd ")) {
+                String directory = input.substring(3);
+                Path targetDirectory = Paths.get(directory);
+
+                if (targetDirectory.isAbsolute() && Files.isDirectory(targetDirectory)) {
+                    currentDirectory = targetDirectory.toRealPath();
+                } else {
+                    System.out.println("cd: " + directory + ": No such file or directory");
+                }
             } else if (input.startsWith("echo ")) {
                 System.out.println(input.substring(5));
             } else if (input.startsWith("type ")) {
                 String cmd = input.substring(5);
-                if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("pwd") || cmd.equals("type")) {
+                if (cmd.equals("cd") || cmd.equals("echo") || cmd.equals("exit") || cmd.equals("pwd") || cmd.equals("type")) {
                     System.out.println(cmd + " is a shell builtin");
                 } else {
                     String fullPath = findInPath(cmd);
@@ -41,6 +51,7 @@ public class Main {
                 
                 if (fullPath != null) {
                     ProcessBuilder pb = new ProcessBuilder("sh", "-c", input);
+                    pb.directory(currentDirectory.toFile());
                     pb.inheritIO();
                     Process process = pb.start();
                     process.waitFor();
