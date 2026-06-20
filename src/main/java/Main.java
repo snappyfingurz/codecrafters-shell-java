@@ -10,9 +10,12 @@ public class Main {
             
             if (input.equals("exit")) {
                 break;
+            } else if (input.startsWith("echo ")) {
+                String content = input.substring(5);
+                System.out.println(content);
+            } else {
+                System.out.println(input + ": command not found");
             }
-            
-            System.out.println(input + ": command not found");
         }
         
         scanner.close();
