@@ -2,6 +2,8 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 
 public class Main {
@@ -38,7 +40,7 @@ public class Main {
                     System.out.println("cd: " + directory + ": No such file or directory");
                 }
             } else if (input.startsWith("echo ")) {
-                System.out.println(input.substring(5));
+                System.out.println(String.join(" ", parseArguments(input.substring(5))));
             } else if (input.startsWith("type ")) {
                 String cmd = input.substring(5);
                 if (cmd.equals("cd") || cmd.equals("echo") || cmd.equals("exit") || cmd.equals("pwd") || cmd.equals("type")) {
@@ -83,5 +85,34 @@ public class Main {
             }
         }
         return null;
+    }
+
+    private static List<String> parseArguments(String input) {
+        List<String> arguments = new ArrayList<>();
+        StringBuilder argument = new StringBuilder();
+        boolean inSingleQuotes = false;
+        boolean hasArgument = false;
+
+        for (char character : input.toCharArray()) {
+            if (character == '\'') {
+                inSingleQuotes = !inSingleQuotes;
+                hasArgument = true;
+            } else if (Character.isWhitespace(character) && !inSingleQuotes) {
+                if (hasArgument) {
+                    arguments.add(argument.toString());
+                    argument.setLength(0);
+                    hasArgument = false;
+                }
+            } else {
+                argument.append(character);
+                hasArgument = true;
+            }
+        }
+
+        if (hasArgument) {
+            arguments.add(argument.toString());
+        }
+
+        return arguments;
     }
 }
