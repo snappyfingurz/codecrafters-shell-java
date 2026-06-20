@@ -2,6 +2,9 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Scanner;
 
 public class Main {
@@ -10,7 +13,11 @@ public class Main {
         
         while (true) {
             System.out.print("$ ");
-            String input = scanner.nextLine();
+            String input = scanner.nextLine().trim();
+            
+            if (input.isEmpty()) {
+                continue;
+            }
             
             if (input.equals("exit")) {
                 break;
@@ -18,35 +25,50 @@ public class Main {
                 System.out.println(input.substring(5));
             } else if (input.startsWith("type ")) {
                 String cmd = input.substring(5);
-                
                 if (cmd.equals("echo") || cmd.equals("exit") || cmd.equals("type")) {
                     System.out.println(cmd + " is a shell builtin");
                 } else {
-                    String pathEnv = System.getenv("PATH");
-                    String executablePath = null;
-                    
-                    if (pathEnv != null) {
-                        String[] directories = pathEnv.split(File.pathSeparator);
-                        for (String dir : directories) {
-                            Path fullPath = Paths.get(dir, cmd);
-                            if (Files.isExecutable(fullPath)) {
-                                executablePath = fullPath.toString();
-                                break;
-                            }
-                        }
-                    }
-                    
-                    if (executablePath != null) {
-                        System.out.println(cmd + " is " + executablePath);
+                    String fullPath = findInPath(cmd);
+                    if (fullPath != null) {
+                        System.out.println(cmd + " is " + fullPath);
                     } else {
                         System.out.println(cmd + ": not found");
                     }
                 }
             } else {
-                System.out.println(input + ": command not found");
+                String[] splitInput = input.split(" ");
+                String cmd = splitInput[0];
+                String fullPath = findInPath(cmd);
+                
+                if (fullPath != null) {
+                    List<String> commandList = new ArrayList<>();
+                    commandList.add(fullPath);
+                    commandList.addAll(Arrays.asList(splitInput).subList(1, splitInput.length));
+                    
+                    ProcessBuilder pb = new ProcessBuilder(commandList);
+                    pb.inheritIO();
+                    Process process = pb.start();
+                    process.waitFor();
+                } else {
+                    System.out.println(input + ": command not found");
+                }
             }
         }
         
         scanner.close();
+    }
+
+    private static String findInPath(String cmd) {
+        String pathEnv = System.getenv("PATH");
+        if (pathEnv != null) {
+            String[] directories = pathEnv.split(File.pathSeparator);
+            for (String dir : directories) {
+                Path fullPath = Paths.get(dir, cmd);
+                if (Files.isExecutable(fullPath)) {
+                    return fullPath.toString();
+                }
+            }
+        }
+        return null;
     }
 }
