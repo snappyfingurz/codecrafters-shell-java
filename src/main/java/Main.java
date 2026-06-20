@@ -2,9 +2,6 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
 import java.util.Scanner;
 
 public class Main {
@@ -41,11 +38,7 @@ public class Main {
                 String fullPath = findInPath(cmd);
                 
                 if (fullPath != null) {
-                    List<String> commandList = new ArrayList<>();
-                    commandList.add(cmd);
-                    commandList.addAll(Arrays.asList(splitInput).subList(1, splitInput.length));
-                    
-                    ProcessBuilder pb = new ProcessBuilder(commandList);
+                    ProcessBuilder pb = new ProcessBuilder("sh", "-c", input);
                     pb.inheritIO();
                     Process process = pb.start();
                     process.waitFor();
