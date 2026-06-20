@@ -42,7 +42,7 @@ public class Main {
                 
                 if (fullPath != null) {
                     List<String> commandList = new ArrayList<>();
-                    commandList.add(fullPath);
+                    commandList.add(cmd);
                     commandList.addAll(Arrays.asList(splitInput).subList(1, splitInput.length));
                     
                     ProcessBuilder pb = new ProcessBuilder(commandList);
