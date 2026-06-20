@@ -25,7 +25,11 @@ public class Main {
                 String directory = input.substring(3);
                 Path targetDirectory = Paths.get(directory);
 
-                if (targetDirectory.isAbsolute() && Files.isDirectory(targetDirectory)) {
+                if (!targetDirectory.isAbsolute()) {
+                    targetDirectory = currentDirectory.resolve(targetDirectory);
+                }
+
+                if (Files.isDirectory(targetDirectory)) {
                     currentDirectory = targetDirectory.toRealPath();
                 } else {
                     System.out.println("cd: " + directory + ": No such file or directory");
