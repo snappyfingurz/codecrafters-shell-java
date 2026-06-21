@@ -56,7 +56,12 @@ public class Main {
                     System.out.println(echoOutput);
                 }
                 if (redirection.standardErrorFile != null) {
-                    Files.writeString(redirection.standardErrorFile, "");
+                    if (redirection.appendStandardError) {
+                        Files.writeString(redirection.standardErrorFile, "", StandardOpenOption.CREATE,
+                                StandardOpenOption.APPEND);
+                    } else {
+                        Files.writeString(redirection.standardErrorFile, "");
+                    }
                 }
             } else if (input.startsWith("type ")) {
                 String cmd = input.substring(5);
@@ -83,7 +88,11 @@ public class Main {
                     pb.directory(currentDirectory.toFile());
                     pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
                     if (redirection.standardErrorFile != null) {
-                        pb.redirectError(redirection.standardErrorFile.toFile());
+                        if (redirection.appendStandardError) {
+                            pb.redirectError(ProcessBuilder.Redirect.appendTo(redirection.standardErrorFile.toFile()));
+                        } else {
+                            pb.redirectError(redirection.standardErrorFile.toFile());
+                        }
                     } else {
                         pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                     }
@@ -126,15 +135,17 @@ public class Main {
         Path standardOutputFile = null;
         Path standardErrorFile = null;
         boolean appendStandardOutput = false;
+        boolean appendStandardError = false;
 
         for (int index = 0; index < arguments.size(); index++) {
             String argument = arguments.get(index);
             if ((argument.equals(">") || argument.equals("1>") || argument.equals(">>")
-                    || argument.equals("1>>") || argument.equals("2>"))
+                    || argument.equals("1>>") || argument.equals("2>") || argument.equals("2>>"))
                     && index + 1 < arguments.size()) {
                 Path file = resolvePath(arguments.get(++index), currentDirectory);
-                if (argument.equals("2>")) {
+                if (argument.equals("2>") || argument.equals("2>>")) {
                     standardErrorFile = file;
+                    appendStandardError = argument.equals("2>>");
                 } else {
                     standardOutputFile = file;
                     appendStandardOutput = argument.equals(">>") || argument.equals("1>>");
@@ -143,7 +154,8 @@ public class Main {
                 commandArguments.add(argument);
             }
         }
-        return new Redirection(commandArguments, standardOutputFile, standardErrorFile, appendStandardOutput);
+        return new Redirection(commandArguments, standardOutputFile, standardErrorFile, appendStandardOutput,
+                appendStandardError);
     }
 
     private static Path resolvePath(String path, Path currentDirectory) {
@@ -156,13 +168,15 @@ public class Main {
         private final Path standardOutputFile;
         private final Path standardErrorFile;
         private final boolean appendStandardOutput;
+        private final boolean appendStandardError;
 
         private Redirection(List<String> commandArguments, Path standardOutputFile, Path standardErrorFile,
-                boolean appendStandardOutput) {
+                boolean appendStandardOutput, boolean appendStandardError) {
             this.commandArguments = commandArguments;
             this.standardOutputFile = standardOutputFile;
             this.standardErrorFile = standardErrorFile;
             this.appendStandardOutput = appendStandardOutput;
+            this.appendStandardError = appendStandardError;
         }
     }
 
