@@ -25,14 +25,20 @@ public class Main {
             if (input.equals("exit")) {
                 break;
             } else if (input.equals("jobs")) {
+                List<BackgroundJob> completedJobs = new ArrayList<>();
                 for (int index = 0; index < backgroundJobs.size(); index++) {
                     BackgroundJob job = backgroundJobs.get(index);
-                    if (job.process.isAlive()) {
-                        char marker = index == backgroundJobs.size() - 1 ? '+'
-                                : index == backgroundJobs.size() - 2 ? '-' : ' ';
-                        System.out.printf("[%d]%c  %-24s%s%n", job.number, marker, "Running", job.command);
+                    boolean running = job.process.isAlive();
+                    char marker = index == backgroundJobs.size() - 1 ? '+'
+                            : index == backgroundJobs.size() - 2 ? '-' : ' ';
+                    String command = running ? job.command : job.command.substring(0, job.command.length() - 1).trim();
+                    System.out.printf("[%d]%c  %-24s%s%n", job.number, marker, running ? "Running" : "Done", command);
+
+                    if (!running) {
+                        completedJobs.add(job);
                     }
                 }
+                backgroundJobs.removeAll(completedJobs);
             } else if (input.equals("pwd")) {
                 System.out.println(currentDirectory);
             } else if (input.startsWith("cd ")) {
