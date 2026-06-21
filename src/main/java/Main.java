@@ -40,7 +40,16 @@ public class Main {
                     System.out.println("cd: " + directory + ": No such file or directory");
                 }
             } else if (input.startsWith("echo ")) {
-                System.out.println(String.join(" ", parseArguments(input.substring(5))));
+                List<String> echoArguments = parseArguments(input.substring(5));
+                int redirectIndex = findOutputRedirect(echoArguments);
+
+                if (redirectIndex >= 0 && redirectIndex + 1 < echoArguments.size()) {
+                    Path outputFile = resolvePath(echoArguments.get(redirectIndex + 1), currentDirectory);
+                    Files.writeString(outputFile,
+                            String.join(" ", echoArguments.subList(0, redirectIndex)) + System.lineSeparator());
+                } else {
+                    System.out.println(String.join(" ", echoArguments));
+                }
             } else if (input.startsWith("type ")) {
                 String cmd = input.substring(5);
                 if (cmd.equals("cd") || cmd.equals("echo") || cmd.equals("exit") || cmd.equals("pwd") || cmd.equals("type")) {
@@ -55,13 +64,27 @@ public class Main {
                 }
             } else {
                 List<String> commandArguments = parseArguments(input);
+                int redirectIndex = findOutputRedirect(commandArguments);
+                Path outputFile = null;
+
+                if (redirectIndex >= 0 && redirectIndex + 1 < commandArguments.size()) {
+                    outputFile = resolvePath(commandArguments.get(redirectIndex + 1), currentDirectory);
+                    commandArguments = new ArrayList<>(commandArguments.subList(0, redirectIndex));
+                }
+
                 String cmd = commandArguments.get(0);
                 String fullPath = findInPath(cmd);
                 
                 if (fullPath != null) {
                     ProcessBuilder pb = new ProcessBuilder(commandArguments);
                     pb.directory(currentDirectory.toFile());
-                    pb.inheritIO();
+                    pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    if (outputFile != null) {
+                        pb.redirectOutput(outputFile.toFile());
+                    } else {
+                        pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                    }
                     Process process = pb.start();
                     process.waitFor();
                 } else {
@@ -85,6 +108,20 @@ public class Main {
             }
         }
         return null;
+    }
+
+    private static int findOutputRedirect(List<String> arguments) {
+        for (int index = 0; index < arguments.size(); index++) {
+            if (arguments.get(index).equals(">") || arguments.get(index).equals("1>")) {
+                return index;
+            }
+        }
+        return -1;
+    }
+
+    private static Path resolvePath(String path, Path currentDirectory) {
+        Path resolvedPath = Paths.get(path);
+        return resolvedPath.isAbsolute() ? resolvedPath : currentDirectory.resolve(resolvedPath);
     }
 
     private static List<String> parseArguments(String input) {
