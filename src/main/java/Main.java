@@ -1,4 +1,7 @@
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -82,6 +85,15 @@ public class Main {
                 }
             } else {
                 List<String> commandArguments = parseArguments(input);
+                int pipelineIndex = commandArguments.indexOf("|");
+                if (pipelineIndex >= 0) {
+                    List<String> firstCommand = new ArrayList<>(commandArguments.subList(0, pipelineIndex));
+                    List<String> secondCommand = new ArrayList<>(commandArguments.subList(pipelineIndex + 1,
+                            commandArguments.size()));
+                    runPipeline(firstCommand, secondCommand, currentDirectory);
+                    continue;
+                }
+
                 Redirection redirection = extractRedirections(commandArguments, currentDirectory);
                 commandArguments = redirection.commandArguments;
                 boolean background = commandArguments.get(commandArguments.size() - 1).equals("&");
@@ -221,6 +233,46 @@ public class Main {
             highestJobNumber = Math.max(highestJobNumber, job.number);
         }
         return highestJobNumber + 1;
+    }
+
+    private static void runPipeline(List<String> firstCommand, List<String> secondCommand, Path currentDirectory)
+            throws Exception {
+        String firstCommandPath = findInPath(firstCommand.get(0));
+        String secondCommandPath = findInPath(secondCommand.get(0));
+        if (firstCommandPath == null || secondCommandPath == null) {
+            String command = firstCommandPath == null ? firstCommand.get(0) : secondCommand.get(0);
+            System.out.println(command + ": command not found");
+            return;
+        }
+
+        ProcessBuilder firstBuilder = new ProcessBuilder(firstCommand);
+        firstBuilder.directory(currentDirectory.toFile());
+        firstBuilder.redirectInput(ProcessBuilder.Redirect.INHERIT);
+        firstBuilder.redirectOutput(ProcessBuilder.Redirect.PIPE);
+        firstBuilder.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+        ProcessBuilder secondBuilder = new ProcessBuilder(secondCommand);
+        secondBuilder.directory(currentDirectory.toFile());
+        secondBuilder.redirectInput(ProcessBuilder.Redirect.PIPE);
+        secondBuilder.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+        secondBuilder.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+        Process firstProcess = firstBuilder.start();
+        Process secondProcess = secondBuilder.start();
+        Thread pipeThread = new Thread(() -> copyOutput(firstProcess, secondProcess));
+        pipeThread.start();
+
+        firstProcess.waitFor();
+        pipeThread.join();
+        secondProcess.waitFor();
+    }
+
+    private static void copyOutput(Process source, Process destination) {
+        try (InputStream input = source.getInputStream(); OutputStream output = destination.getOutputStream()) {
+            input.transferTo(output);
+        } catch (IOException ignored) {
+            // The destination can close its input early (for example, head -n 5).
+        }
     }
 
     private static class Redirection {
