@@ -269,7 +269,12 @@ public class Main {
 
     private static void copyOutput(Process source, Process destination) {
         try (InputStream input = source.getInputStream(); OutputStream output = destination.getOutputStream()) {
-            input.transferTo(output);
+            byte[] buffer = new byte[8192];
+            int bytesRead;
+            while ((bytesRead = input.read(buffer)) != -1) {
+                output.write(buffer, 0, bytesRead);
+                output.flush();
+            }
         } catch (IOException ignored) {
             // The destination can close its input early (for example, head -n 5).
         }
