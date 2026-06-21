@@ -26,12 +26,7 @@ public class Main {
             if (input.equals("exit")) {
                 break;
             } else if (input.equals("jobs")) {
-                reapCompletedJobs(backgroundJobs);
-                for (int index = 0; index < backgroundJobs.size(); index++) {
-                    BackgroundJob job = backgroundJobs.get(index);
-                    System.out.printf("[%d]%c  %-24s%s%n", job.number, markerFor(index, backgroundJobs.size()),
-                            "Running", job.command);
-                }
+                displayJobsAndReap(backgroundJobs);
             } else if (input.equals("pwd")) {
                 System.out.println(currentDirectory);
             } else if (input.startsWith("cd ")) {
@@ -192,6 +187,24 @@ public class Main {
             if (!job.process.isAlive()) {
                 String command = job.command.substring(0, job.command.length() - 1).trim();
                 System.out.printf("[%d]%c  %-24s%s%n", job.number, markerFor(index, backgroundJobs.size()), "Done", command);
+                completedJobs.add(job);
+            }
+        }
+
+        backgroundJobs.removeAll(completedJobs);
+    }
+
+    private static void displayJobsAndReap(List<BackgroundJob> backgroundJobs) {
+        List<BackgroundJob> completedJobs = new ArrayList<>();
+
+        for (int index = 0; index < backgroundJobs.size(); index++) {
+            BackgroundJob job = backgroundJobs.get(index);
+            boolean running = job.process.isAlive();
+            String command = running ? job.command : job.command.substring(0, job.command.length() - 1).trim();
+            System.out.printf("[%d]%c  %-24s%s%n", job.number, markerFor(index, backgroundJobs.size()),
+                    running ? "Running" : "Done", command);
+
+            if (!running) {
                 completedJobs.add(job);
             }
         }
