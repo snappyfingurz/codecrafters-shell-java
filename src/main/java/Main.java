@@ -25,9 +25,12 @@ public class Main {
             if (input.equals("exit")) {
                 break;
             } else if (input.equals("jobs")) {
-                for (BackgroundJob job : backgroundJobs) {
+                for (int index = 0; index < backgroundJobs.size(); index++) {
+                    BackgroundJob job = backgroundJobs.get(index);
                     if (job.process.isAlive()) {
-                        System.out.printf("[%d]+  %-24s%s%n", job.number, "Running", job.command);
+                        char marker = index == backgroundJobs.size() - 1 ? '+'
+                                : index == backgroundJobs.size() - 2 ? '-' : ' ';
+                        System.out.printf("[%d]%c  %-24s%s%n", job.number, marker, "Running", job.command);
                     }
                 }
             } else if (input.equals("pwd")) {
