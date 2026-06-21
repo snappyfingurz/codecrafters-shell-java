@@ -12,6 +12,7 @@ public class Main {
         Scanner scanner = new Scanner(System.in);
         Path currentDirectory = Paths.get("").toAbsolutePath().normalize();
         int nextJobNumber = 1;
+        List<BackgroundJob> backgroundJobs = new ArrayList<>();
         
         while (true) {
             System.out.print("$ ");
@@ -24,7 +25,11 @@ public class Main {
             if (input.equals("exit")) {
                 break;
             } else if (input.equals("jobs")) {
-                // Background job tracking is implemented in a later stage.
+                for (BackgroundJob job : backgroundJobs) {
+                    if (job.process.isAlive()) {
+                        System.out.printf("[%d]+  %-24s%s%n", job.number, "Running", job.command);
+                    }
+                }
             } else if (input.equals("pwd")) {
                 System.out.println(currentDirectory);
             } else if (input.startsWith("cd ")) {
@@ -115,7 +120,9 @@ public class Main {
                     }
                     Process process = pb.start();
                     if (background) {
-                        System.out.println("[" + nextJobNumber++ + "] " + process.pid());
+                        int jobNumber = nextJobNumber++;
+                        backgroundJobs.add(new BackgroundJob(jobNumber, process, input));
+                        System.out.println("[" + jobNumber + "] " + process.pid());
                     } else {
                         process.waitFor();
                     }
@@ -189,6 +196,18 @@ public class Main {
             this.standardErrorFile = standardErrorFile;
             this.appendStandardOutput = appendStandardOutput;
             this.appendStandardError = appendStandardError;
+        }
+    }
+
+    private static class BackgroundJob {
+        private final int number;
+        private final Process process;
+        private final String command;
+
+        private BackgroundJob(int number, Process process, String command) {
+            this.number = number;
+            this.process = process;
+            this.command = command;
         }
     }
 
