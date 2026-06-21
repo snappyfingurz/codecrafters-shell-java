@@ -2,6 +2,7 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
@@ -45,7 +46,12 @@ public class Main {
                 String echoOutput = String.join(" ", redirection.commandArguments);
 
                 if (redirection.standardOutputFile != null) {
-                    Files.writeString(redirection.standardOutputFile, echoOutput + System.lineSeparator());
+                    if (redirection.appendStandardOutput) {
+                        Files.writeString(redirection.standardOutputFile, echoOutput + System.lineSeparator(),
+                                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                    } else {
+                        Files.writeString(redirection.standardOutputFile, echoOutput + System.lineSeparator());
+                    }
                 } else {
                     System.out.println(echoOutput);
                 }
@@ -82,7 +88,11 @@ public class Main {
                         pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                     }
                     if (redirection.standardOutputFile != null) {
-                        pb.redirectOutput(redirection.standardOutputFile.toFile());
+                        if (redirection.appendStandardOutput) {
+                            pb.redirectOutput(ProcessBuilder.Redirect.appendTo(redirection.standardOutputFile.toFile()));
+                        } else {
+                            pb.redirectOutput(redirection.standardOutputFile.toFile());
+                        }
                     } else {
                         pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                     }
@@ -115,22 +125,25 @@ public class Main {
         List<String> commandArguments = new ArrayList<>();
         Path standardOutputFile = null;
         Path standardErrorFile = null;
+        boolean appendStandardOutput = false;
 
         for (int index = 0; index < arguments.size(); index++) {
             String argument = arguments.get(index);
-            if ((argument.equals(">") || argument.equals("1>") || argument.equals("2>"))
+            if ((argument.equals(">") || argument.equals("1>") || argument.equals(">>")
+                    || argument.equals("1>>") || argument.equals("2>"))
                     && index + 1 < arguments.size()) {
                 Path file = resolvePath(arguments.get(++index), currentDirectory);
                 if (argument.equals("2>")) {
                     standardErrorFile = file;
                 } else {
                     standardOutputFile = file;
+                    appendStandardOutput = argument.equals(">>") || argument.equals("1>>");
                 }
             } else {
                 commandArguments.add(argument);
             }
         }
-        return new Redirection(commandArguments, standardOutputFile, standardErrorFile);
+        return new Redirection(commandArguments, standardOutputFile, standardErrorFile, appendStandardOutput);
     }
 
     private static Path resolvePath(String path, Path currentDirectory) {
@@ -142,11 +155,14 @@ public class Main {
         private final List<String> commandArguments;
         private final Path standardOutputFile;
         private final Path standardErrorFile;
+        private final boolean appendStandardOutput;
 
-        private Redirection(List<String> commandArguments, Path standardOutputFile, Path standardErrorFile) {
+        private Redirection(List<String> commandArguments, Path standardOutputFile, Path standardErrorFile,
+                boolean appendStandardOutput) {
             this.commandArguments = commandArguments;
             this.standardOutputFile = standardOutputFile;
             this.standardErrorFile = standardErrorFile;
+            this.appendStandardOutput = appendStandardOutput;
         }
     }
 
