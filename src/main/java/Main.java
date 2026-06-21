@@ -59,7 +59,6 @@ public class Main {
                 String fullPath = findInPath(cmd);
                 
                 if (fullPath != null) {
-                    commandArguments.set(0, fullPath);
                     ProcessBuilder pb = new ProcessBuilder(commandArguments);
                     pb.directory(currentDirectory.toFile());
                     pb.inheritIO();
