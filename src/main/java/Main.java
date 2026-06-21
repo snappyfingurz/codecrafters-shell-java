@@ -41,14 +41,16 @@ public class Main {
                 }
             } else if (input.startsWith("echo ")) {
                 List<String> echoArguments = parseArguments(input.substring(5));
-                int redirectIndex = findOutputRedirect(echoArguments);
+                Redirection redirection = extractRedirections(echoArguments, currentDirectory);
+                String echoOutput = String.join(" ", redirection.commandArguments);
 
-                if (redirectIndex >= 0 && redirectIndex + 1 < echoArguments.size()) {
-                    Path outputFile = resolvePath(echoArguments.get(redirectIndex + 1), currentDirectory);
-                    Files.writeString(outputFile,
-                            String.join(" ", echoArguments.subList(0, redirectIndex)) + System.lineSeparator());
+                if (redirection.standardOutputFile != null) {
+                    Files.writeString(redirection.standardOutputFile, echoOutput + System.lineSeparator());
                 } else {
-                    System.out.println(String.join(" ", echoArguments));
+                    System.out.println(echoOutput);
+                }
+                if (redirection.standardErrorFile != null) {
+                    Files.writeString(redirection.standardErrorFile, "");
                 }
             } else if (input.startsWith("type ")) {
                 String cmd = input.substring(5);
@@ -64,13 +66,8 @@ public class Main {
                 }
             } else {
                 List<String> commandArguments = parseArguments(input);
-                int redirectIndex = findOutputRedirect(commandArguments);
-                Path outputFile = null;
-
-                if (redirectIndex >= 0 && redirectIndex + 1 < commandArguments.size()) {
-                    outputFile = resolvePath(commandArguments.get(redirectIndex + 1), currentDirectory);
-                    commandArguments = new ArrayList<>(commandArguments.subList(0, redirectIndex));
-                }
+                Redirection redirection = extractRedirections(commandArguments, currentDirectory);
+                commandArguments = redirection.commandArguments;
 
                 String cmd = commandArguments.get(0);
                 String fullPath = findInPath(cmd);
@@ -79,9 +76,13 @@ public class Main {
                     ProcessBuilder pb = new ProcessBuilder(commandArguments);
                     pb.directory(currentDirectory.toFile());
                     pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-                    if (outputFile != null) {
-                        pb.redirectOutput(outputFile.toFile());
+                    if (redirection.standardErrorFile != null) {
+                        pb.redirectError(redirection.standardErrorFile.toFile());
+                    } else {
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    }
+                    if (redirection.standardOutputFile != null) {
+                        pb.redirectOutput(redirection.standardOutputFile.toFile());
                     } else {
                         pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                     }
@@ -110,18 +111,43 @@ public class Main {
         return null;
     }
 
-    private static int findOutputRedirect(List<String> arguments) {
+    private static Redirection extractRedirections(List<String> arguments, Path currentDirectory) {
+        List<String> commandArguments = new ArrayList<>();
+        Path standardOutputFile = null;
+        Path standardErrorFile = null;
+
         for (int index = 0; index < arguments.size(); index++) {
-            if (arguments.get(index).equals(">") || arguments.get(index).equals("1>")) {
-                return index;
+            String argument = arguments.get(index);
+            if ((argument.equals(">") || argument.equals("1>") || argument.equals("2>"))
+                    && index + 1 < arguments.size()) {
+                Path file = resolvePath(arguments.get(++index), currentDirectory);
+                if (argument.equals("2>")) {
+                    standardErrorFile = file;
+                } else {
+                    standardOutputFile = file;
+                }
+            } else {
+                commandArguments.add(argument);
             }
         }
-        return -1;
+        return new Redirection(commandArguments, standardOutputFile, standardErrorFile);
     }
 
     private static Path resolvePath(String path, Path currentDirectory) {
         Path resolvedPath = Paths.get(path);
         return resolvedPath.isAbsolute() ? resolvedPath : currentDirectory.resolve(resolvedPath);
+    }
+
+    private static class Redirection {
+        private final List<String> commandArguments;
+        private final Path standardOutputFile;
+        private final Path standardErrorFile;
+
+        private Redirection(List<String> commandArguments, Path standardOutputFile, Path standardErrorFile) {
+            this.commandArguments = commandArguments;
+            this.standardOutputFile = standardOutputFile;
+            this.standardErrorFile = standardErrorFile;
+        }
     }
 
     private static List<String> parseArguments(String input) {
