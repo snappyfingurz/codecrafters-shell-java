@@ -11,7 +11,6 @@ public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
         Path currentDirectory = Paths.get("").toAbsolutePath().normalize();
-        int nextJobNumber = 1;
         List<BackgroundJob> backgroundJobs = new ArrayList<>();
         
         while (true) {
@@ -117,7 +116,7 @@ public class Main {
                     }
                     Process process = pb.start();
                     if (background) {
-                        int jobNumber = nextJobNumber++;
+                        int jobNumber = nextJobNumber(backgroundJobs);
                         backgroundJobs.add(new BackgroundJob(jobNumber, process, input));
                         System.out.println("[" + jobNumber + "] " + process.pid());
                     } else {
@@ -214,6 +213,14 @@ public class Main {
 
     private static char markerFor(int index, int jobCount) {
         return index == jobCount - 1 ? '+' : index == jobCount - 2 ? '-' : ' ';
+    }
+
+    private static int nextJobNumber(List<BackgroundJob> backgroundJobs) {
+        int highestJobNumber = 0;
+        for (BackgroundJob job : backgroundJobs) {
+            highestJobNumber = Math.max(highestJobNumber, job.number);
+        }
+        return highestJobNumber + 1;
     }
 
     private static class Redirection {
