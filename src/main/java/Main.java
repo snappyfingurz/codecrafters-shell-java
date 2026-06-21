@@ -90,14 +90,16 @@ public class Main {
     private static List<String> parseArguments(String input) {
         List<String> arguments = new ArrayList<>();
         StringBuilder argument = new StringBuilder();
-        boolean inSingleQuotes = false;
+        char activeQuote = '\0';
         boolean hasArgument = false;
 
         for (char character : input.toCharArray()) {
-            if (character == '\'') {
-                inSingleQuotes = !inSingleQuotes;
+            if ((character == '\'' || character == '"') && activeQuote == '\0') {
+                activeQuote = character;
                 hasArgument = true;
-            } else if (Character.isWhitespace(character) && !inSingleQuotes) {
+            } else if (character == activeQuote) {
+                activeQuote = '\0';
+            } else if (Character.isWhitespace(character) && activeQuote == '\0') {
                 if (hasArgument) {
                     arguments.add(argument.toString());
                     argument.setLength(0);
