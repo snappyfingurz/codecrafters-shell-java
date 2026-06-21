@@ -94,11 +94,17 @@ public class Main {
         boolean escaped = false;
         boolean hasArgument = false;
 
-        for (char character : input.toCharArray()) {
+        for (int index = 0; index < input.length(); index++) {
+            char character = input.charAt(index);
             if (escaped) {
                 argument.append(character);
                 hasArgument = true;
                 escaped = false;
+            } else if (character == '\\' && activeQuote == '"'
+                    && index + 1 < input.length()
+                    && (input.charAt(index + 1) == '"' || input.charAt(index + 1) == '\\')) {
+                argument.append(input.charAt(++index));
+                hasArgument = true;
             } else if (character == '\\' && activeQuote == '\0') {
                 escaped = true;
                 hasArgument = true;
