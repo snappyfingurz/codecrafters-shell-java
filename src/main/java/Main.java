@@ -11,6 +11,7 @@ public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
         Path currentDirectory = Paths.get("").toAbsolutePath().normalize();
+        int nextJobNumber = 1;
         
         while (true) {
             System.out.print("$ ");
@@ -82,6 +83,10 @@ public class Main {
                 List<String> commandArguments = parseArguments(input);
                 Redirection redirection = extractRedirections(commandArguments, currentDirectory);
                 commandArguments = redirection.commandArguments;
+                boolean background = commandArguments.get(commandArguments.size() - 1).equals("&");
+                if (background) {
+                    commandArguments.remove(commandArguments.size() - 1);
+                }
 
                 String cmd = commandArguments.get(0);
                 String fullPath = findInPath(cmd);
@@ -109,7 +114,11 @@ public class Main {
                         pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                     }
                     Process process = pb.start();
-                    process.waitFor();
+                    if (background) {
+                        System.out.println("[" + nextJobNumber++ + "] " + process.pid());
+                    } else {
+                        process.waitFor();
+                    }
                 } else {
                     System.out.println(input + ": command not found");
                 }
