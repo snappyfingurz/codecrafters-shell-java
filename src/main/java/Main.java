@@ -1,88 +1,148 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-#include <sys/wait.h>
+import java.io.*;
+import java.util.*;
 
-int is_builtin(char *cmd) {
-    if (strcmp(cmd, "echo") == 0 || strcmp(cmd, "type") == 0 || strcmp(cmd, "exit") == 0) {
-        return 1;
-    }
-    return 0;
-}
+public class Main {
+    private static final Set<String> BUILTINS = new HashSet<>(Arrays.asList("echo", "type", "exit"));
 
-void execute_builtin(char **args) {
-    if (strcmp(args[0], "echo") == 0) {
-        int i = 1;
-        while (args[i] != NULL) {
-            printf("%s", args[i]);
-            if (args[i + 1] != NULL) printf(" ");
-            i++;
-        }
-        printf("\n");
-    } else if (strcmp(args[0], "type") == 0) {
-        if (args[1] == NULL) return;
-        if (is_builtin(args[1])) {
-            printf("%s is a shell builtin\n", args[1]);
-        } else {
-            printf("%s not found\n", args[1]);
-        }
-    } else if (strcmp(args[0], "exit") == 0) {
-        exit(0);
-    }
-}
+    public static void main(String[] args) {
+        Scanner scanner = new Scanner(System.in);
+        while (true) {
+            System.out.print("$ ");
+            if (!scanner.hasNextLine()) break;
+            String input = scanner.nextLine().trim();
+            if (input.isEmpty()) continue;
 
-void execute_pipeline(char ***cmds, int num_cmds) {
-    int i;
-    int pipefds[2 * (num_cmds - 1)];
-
-    for (i = 0; i < num_cmds - 1; i++) {
-        if (pipe(pipefds + i * 2) < 0) {
-            perror("pipe");
-            return;
-        }
-    }
-
-    for (i = 0; i < num_cmds; i++) {
-        pid_t pid = fork();
-        if (pid == 0) {
-            if (i != 0) {
-                if (dup2(pipefds[(i - 1) * 2], STDIN_FILENO) < 0) {
-                    perror("dup2");
-                    exit(1);
-                }
-            }
-            if (i != num_cmds - 1) {
-                if (dup2(pipefds[i * 2 + 1], STDOUT_FILENO) < 0) {
-                    perror("dup2");
-                    exit(1);
-                }
-            }
-
-            int j;
-            for (j = 0; j < 2 * (num_cmds - 1); j++) {
-                close(pipefds[j]);
-            }
-
-            if (is_builtin(cmds[i][0])) {
-                execute_builtin(cmds[i]);
-                exit(0);
+            if (input.contains("|")) {
+                executePipeline(input);
             } else {
-                execvp(cmds[i][0], cmds[i]);
-                perror("execvp");
-                exit(1);
+                executeSingleCommand(input);
             }
-        } else if (pid < 0) {
-            perror("fork");
-            return;
+        }
+        scanner.close();
+    }
+
+    private static void executeSingleCommand(String input) {
+        String[] tokens = input.split("\\s+");
+        if (BUILTINS.contains(tokens[0])) {
+            runBuiltin(tokens, System.out, System.in);
+        } else {
+            runExternal(tokens, System.out, System.in);
         }
     }
 
-    for (i = 0; i < 2 * (num_cmds - 1); i++) {
-        close(pipefds[i]);
+    private static void executePipeline(String input) {
+        String[] stages = input.split("\\s*\\|\\s*");
+        int numStages = stages.length;
+        
+        List<PipedOutputStream> posList = new ArrayList<>();
+        List<PipedInputStream> pisList = new ArrayList<>();
+        
+        try {
+            for (int i = 0; i < numStages - 1; i++) {
+                PipedOutputStream pos = new PipedOutputStream();
+                PipedInputStream pis = new PipedInputStream(pos);
+                posList.add(pos);
+                pisList.add(pis);
+            }
+        } catch (IOException e) {
+            return;
+        }
+
+        Thread[] threads = new Thread[numStages];
+
+        for (int i = 0; i < numStages; i++) {
+            final int index = i;
+            final String stageCmd = stages[i];
+            
+            InputStream stageIn = (index == 0) ? System.in : pisList.get(index - 1);
+            OutputStream stageOut = (index == numStages - 1) ? System.out : posList.get(index);
+
+            threads[i] = new Thread(() -> {
+                String[] tokens = stageCmd.split("\\s+");
+                if (BUILTINS.contains(tokens[0])) {
+                    runBuiltin(tokens, stageOut, stageIn);
+                } else {
+                    runExternal(tokens, stageOut, stageIn);
+                }
+                
+                if (index < numStages - 1) {
+                    try { posList.get(index).close(); } catch (IOException ignored) {}
+                }
+            });
+            threads[i].start();
+        }
+
+        for (Thread thread : threads) {
+            try {
+                thread.join();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 
-    for (i = 0; i < num_cmds; i++) {
-        wait(NULL);
+    private static void runBuiltin(String[] tokens, OutputStream out, InputStream in) {
+        PrintStream writer = new PrintStream(out, true);
+        if (tokens[0].equals("echo")) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 1; i < tokens.length; i++) {
+                sb.append(tokens[i]);
+                if (i < tokens.length - 1) sb.append(" ");
+            }
+            writer.println(sb.toString());
+        } else if (tokens[0].equals("type")) {
+            if (tokens.length > 1) {
+                String target = tokens[1];
+                if (BUILTINS.contains(target)) {
+                    writer.println(target + " is a shell builtin");
+                } else {
+                    writer.println(target + " not found");
+                }
+            }
+        } else if (tokens[0].equals("exit")) {
+            System.exit(0);
+        }
+    }
+
+    private static void runExternal(String[] tokens, OutputStream out, InputStream in) {
+        try {
+            ProcessBuilder pb = new ProcessBuilder(tokens);
+            Process process = pb.start();
+
+            if (in != System.in) {
+                Thread inputThread = new Thread(() -> {
+                    try (OutputStream procOut = process.getOutputStream()) {
+                        byte[] buffer = new byte[1024];
+                        int bytesRead;
+                        while ((bytesRead = in.read(buffer)) != -1) {
+                            procOut.write(buffer, 0, bytesRead);
+                        }
+                    } catch (IOException ignored) {}
+                });
+                inputThread.start();
+            } else {
+                process.getOutputStream().close();
+            }
+
+            if (out != System.out) {
+                try (InputStream procIn = process.getInputStream()) {
+                    byte[] buffer = new byte[1024];
+                    int bytesRead;
+                    while ((bytesRead = procIn.read(buffer)) != -1) {
+                        out.write(buffer, 0, bytesRead);
+                    }
+                }
+            } else {
+                try (InputStream procIn = process.getInputStream()) {
+                    byte[] buffer = new byte[1024];
+                    int bytesRead;
+                    while ((bytesRead = procIn.read(buffer)) != -1) {
+                        System.out.write(buffer, 0, bytesRead);
+                    }
+                }
+            }
+
+            process.waitFor();
+        } catch (Exception ignored) {}
     }
 }
