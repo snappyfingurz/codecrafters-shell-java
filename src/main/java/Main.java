@@ -22,6 +22,8 @@ public class Main {
             
             if (input.equals("exit")) {
                 break;
+            } else if (input.equals("jobs")) {
+                // Background job tracking is implemented in a later stage.
             } else if (input.equals("pwd")) {
                 System.out.println(currentDirectory);
             } else if (input.startsWith("cd ")) {
@@ -65,7 +67,8 @@ public class Main {
                 }
             } else if (input.startsWith("type ")) {
                 String cmd = input.substring(5);
-                if (cmd.equals("cd") || cmd.equals("echo") || cmd.equals("exit") || cmd.equals("pwd") || cmd.equals("type")) {
+                if (cmd.equals("cd") || cmd.equals("echo") || cmd.equals("exit") || cmd.equals("jobs")
+                        || cmd.equals("pwd") || cmd.equals("type")) {
                     System.out.println(cmd + " is a shell builtin");
                 } else {
                     String fullPath = findInPath(cmd);
