@@ -54,12 +54,13 @@ public class Main {
                     }
                 }
             } else {
-                String[] splitInput = input.split(" ");
-                String cmd = splitInput[0];
+                List<String> commandArguments = parseArguments(input);
+                String cmd = commandArguments.get(0);
                 String fullPath = findInPath(cmd);
                 
                 if (fullPath != null) {
-                    ProcessBuilder pb = new ProcessBuilder("sh", "-c", input);
+                    commandArguments.set(0, fullPath);
+                    ProcessBuilder pb = new ProcessBuilder(commandArguments);
                     pb.directory(currentDirectory.toFile());
                     pb.inheritIO();
                     Process process = pb.start();
