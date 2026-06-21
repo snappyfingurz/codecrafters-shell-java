@@ -91,10 +91,18 @@ public class Main {
         List<String> arguments = new ArrayList<>();
         StringBuilder argument = new StringBuilder();
         char activeQuote = '\0';
+        boolean escaped = false;
         boolean hasArgument = false;
 
         for (char character : input.toCharArray()) {
-            if ((character == '\'' || character == '"') && activeQuote == '\0') {
+            if (escaped) {
+                argument.append(character);
+                hasArgument = true;
+                escaped = false;
+            } else if (character == '\\' && activeQuote == '\0') {
+                escaped = true;
+                hasArgument = true;
+            } else if ((character == '\'' || character == '"') && activeQuote == '\0') {
                 activeQuote = character;
                 hasArgument = true;
             } else if (character == activeQuote) {
